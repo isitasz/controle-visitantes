@@ -270,16 +270,24 @@ painel.append(bloco, document.createElement("hr"));
 
             const visitantes = await resposta.json();
 
-            tabela.replaceChildren();
-
             document.getElementById(
                 "total-presentes"
             ).textContent =
                 visitantes.length + " visitante(s) presente(s)";
 
+            const linhasExistentes = new Map(
+                Array.from(
+                    tabela.querySelectorAll("tr[data-id-visita]"),
+                    linha => [linha.dataset.idVisita, linha]
+                )
+            );
+            const idsRecebidos = new Set();
+
             for (const v of visitantes) {
 
-                const linha = document.createElement("tr");
+                const idVisita = String(v.id_visita);
+                idsRecebidos.add(idVisita);
+                let linha = linhasExistentes.get(idVisita);
 
                 const campos = [
                     v.nome,
@@ -288,6 +296,16 @@ painel.append(bloco, document.createElement("hr"));
                     v.horario_chegada,
                     v.tempo_decorrido
                 ];
+
+                if (linha) {
+                    campos.forEach((campo, indice) => {
+                        linha.cells[indice].textContent = campo;
+                    });
+                    continue;
+                }
+
+                linha = document.createElement("tr");
+                linha.dataset.idVisita = idVisita;
 
                 for (const campo of campos) {
 
@@ -309,14 +327,14 @@ botao.style.color = "white";
 
 botao.onclick = async function () {
 
-    if (!confirm("Confirma a saída de " + v.nome + "?")) {
+    if (!confirm("Confirma a saída de " + campos[0] + "?")) {
         return;
     }
 
     try {
 
         const resposta = await fetch(
-            "/api/registrar-saida/" + v.id_visita,
+            "/api/registrar-saida/" + idVisita,
             { method: "POST" }
         );
 
@@ -342,6 +360,12 @@ celulaAcao.append(botao);
 linha.append(celulaAcao);
 
 tabela.append(linha);
+            }
+
+            for (const [idVisita, linha] of linhasExistentes) {
+                if (!idsRecebidos.has(idVisita)) {
+                    linha.remove();
+                }
             }
 
         } catch (erro) {

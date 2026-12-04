@@ -51,28 +51,20 @@ class TestUS05(unittest.TestCase):
             facade.listar_solicitacoes()[0]["status"], "Negada"
         )
 
-    def test_us051_resultado_sem_resposta_comeca_pendente(self):
+    def test_us051_sem_resposta_permanece_pendente_antes_do_prazo(self):
         notificacao = self.facade.notificacao_mock.notificacoes[self.id_visita]
         visita = self.facade.visita_repo.buscar_por_id(self.id_visita)
 
+        self.assertEqual(notificacao["resultado_simulado"], "Sem Resposta")
         self.assertEqual(notificacao["status_resposta"], "Pendente")
         self.assertEqual(visita.status_visita, "Solicitada")
 
-    def test_us052_ac1_contagem_inicia_em_tres_minutos(self):
-        with patch("src.mocks.monotonic", side_effect=[100.0, 100.0]):
+    def test_us052_ac1_contagem_inicia_em_tres_minutos_e_regressa(self):
+        with patch("src.mocks.monotonic", side_effect=[100.0, 100.0, 101.0]):
             facade, id_visita = self.criar_solicitacao("Sem Resposta")
-            restantes = facade.notificacao_mock.segundos_restantes(id_visita)
-
-        self.assertEqual(restantes, 180)
-
-    def test_us052_ac1_contagem_regressiva_diminui(self):
-        notificacao = self.facade.notificacao_mock
-        with patch("src.mocks.monotonic", side_effect=[200.0, 201.0]):
-            notificacao.inicios[self.id_visita] = 200.0
-            no_inicio = notificacao.segundos_restantes(self.id_visita)
-            depois_de_um_segundo = notificacao.segundos_restantes(
-                self.id_visita
-            )
+            notificacao = facade.notificacao_mock
+            no_inicio = notificacao.segundos_restantes(id_visita)
+            depois_de_um_segundo = notificacao.segundos_restantes(id_visita)
 
         self.assertEqual(no_inicio, 180)
         self.assertEqual(depois_de_um_segundo, 179)
@@ -93,15 +85,6 @@ class TestUS05(unittest.TestCase):
             resultado["alerta"],
             "Sem resposta à notificação. Tentar via interfone",
         )
-
-    def test_us052_sem_resposta_so_muda_estado_apos_o_prazo(self):
-        notificacao = self.facade.notificacao_mock.notificacoes[self.id_visita]
-        visita = self.facade.visita_repo.buscar_por_id(self.id_visita)
-
-        self.assertEqual(notificacao["resultado_simulado"], "Sem Resposta")
-        self.assertEqual(notificacao["status_resposta"], "Pendente")
-        self.assertEqual(visita.status_visita, "Solicitada")
-
 
 if __name__ == "__main__":
     unittest.main()
